@@ -1,9 +1,34 @@
+
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from pathlib import Path
 import pandas as pd
 import joblib
+
+# --------------------------------------------------
+# PATH CONFIGURATION
+# --------------------------------------------------
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+MODEL_PATH = BASE_DIR / "best_housing_model.pkl"
+PREPROCESSOR_PATH = BASE_DIR / "housing_preprocessor.pkl"
+DATASET_PATH = BASE_DIR / "housing.csv"
+
+# --------------------------------------------------
+# LOAD ML FILES
+# --------------------------------------------------
+
+for file_path in [MODEL_PATH, PREPROCESSOR_PATH, DATASET_PATH]:
+    if not file_path.exists():
+        raise FileNotFoundError(
+            f"Required project file not found: {file_path}"
+        )
+
+model = joblib.load(MODEL_PATH)
+preprocessor = joblib.load(PREPROCESSOR_PATH)
+df = pd.read_csv(DATASET_PATH)
 
 # --------------------------------------------------
 # APP CONFIGURATION
@@ -23,15 +48,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-# Load trained ML files
-model = joblib.load(BASE_DIR / "best_housing_model.pkl")
-preprocessor = joblib.load(BASE_DIR / "housing_preprocessor.pkl")
-
-# Load actual dataset
-df = pd.read_csv(BASE_DIR / "housing.csv")
-
 CATEGORIES = [
     "<1H OCEAN",
     "INLAND",
@@ -39,7 +55,6 @@ CATEGORIES = [
     "NEAR BAY",
     "NEAR OCEAN",
 ]
-
 
 # --------------------------------------------------
 # PREDICTION INPUT
@@ -56,22 +71,19 @@ class HouseData(BaseModel):
     median_income: float
     ocean_proximity: str
 
-
 # --------------------------------------------------
 # HELPER FUNCTIONS
 # --------------------------------------------------
 
 def clean_records(data):
-    """Convert pandas records into JSON-safe dictionaries."""
     return (
         data.astype(object)
         .where(pd.notna(data), None)
         .to_dict(orient="records")
     )
 
-
 # --------------------------------------------------
-# HOME / HEALTH
+# HOME / HEALTH CHECK
 # --------------------------------------------------
 
 @app.get("/")
@@ -80,8 +92,16 @@ def home():
         "message": "HOMESCAPE Intelligence API is running!",
         "version": "3.0",
         "dataset_records": len(df),
+        "status": "online",
     }
 
+@app.get("/health")
+def health():
+    return {
+        "status": "online",
+        "model_loaded": model is not None,
+        "dataset_loaded": df is not None,
+    }
 
 # --------------------------------------------------
 # PRICE PREDICTION
@@ -98,7 +118,6 @@ def predict_price(data: HouseData):
         "predicted_price": round(float(prediction[0]), 2),
         "currency": "USD",
     }
-
 
 # --------------------------------------------------
 # REAL DATASET ANALYTICS
@@ -132,13 +151,8 @@ def get_analytics():
     )
 
     price_bins = [
-        0,
-        100000,
-        200000,
-        300000,
-        400000,
-        500000,
-        float("inf"),
+        0, 100000, 200000, 300000,
+        400000, 500000, float("inf")
     ]
 
     price_labels = [
@@ -175,7 +189,6 @@ def get_analytics():
             orient="records"
         ),
     }
-
 
 # --------------------------------------------------
 # CATEGORY-BASED PROPERTY EXPLORER
@@ -227,7 +240,6 @@ def get_properties(
         "count": len(filtered),
         "properties": clean_records(selected),
     }
-
 
 # --------------------------------------------------
 # MAP DATA
