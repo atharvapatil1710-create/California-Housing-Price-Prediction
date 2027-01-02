@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import "./index.css";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://california-housing-price-prediction-gt4v.onrender.com";
 
 const images = {
   hero: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1400&auto=format&fit=crop",
